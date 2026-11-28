@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>FONTANELLE — Zio Iachino</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,Helvetica,sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 5px #000}
+#brand{position:absolute;top:15px;left:16px;font-weight:900;letter-spacing:5px;font-size:clamp(18px,4vw,27px)}
+#hero{font-size:10px;letter-spacing:2px;color:#d9e3e7;margin-top:3px}
+#stats{position:absolute;top:18px;right:16px;text-align:right;font-size:12px;line-height:1.6}
+#mission{position:absolute;top:85px;left:16px;background:#07131dcc;border-left:3px solid #e9bd62;padding:10px 13px;max-width:230px;font-size:12px;line-height:1.45}
+#mission b{color:#f3ca78;letter-spacing:1px}
+#prompt{position:absolute;bottom:22%;left:50%;transform:translateX(-50%);font-size:12px;background:#07131dcc;padding:9px 13px;border-radius:20px;white-space:nowrap}
+#toast{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);font-weight:bold;font-size:18px;letter-spacing:2px;opacity:0;transition:opacity .25s;text-align:center}
+#controls{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;left:22px;bottom:26px;width:132px;height:132px;border-radius:50%;background:#ffffff1a;border:1px solid #ffffff55;pointer-events:auto;touch-action:none}
+#nub{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:#ffffff66;border:1px solid #ffffffaa}
+.btn{position:absolute;pointer-events:auto;touch-action:none;border:1px solid #ffffff88;background:#07131d99;color:white;border-radius:50%;font-weight:bold;display:grid;place-items:center;user-select:none}
+#action{right:25px;bottom:42px;width:72px;height:72px;background:#b67b2dcc}
+#run{right:110px;bottom:28px;width:55px;height:55px}
+#brake{right:105px;bottom:95px;width:52px;height:52px}
+#enter{right:25px;bottom:128px;width:62px;height:62px;background:#327c82cc}
+#map{position:absolute;right:16px;top:92px;width:112px;height:112px;border:1px solid #ffffff88;border-radius:50%;background:#07131d99;overflow:hidden}
+#map canvas{width:100%;height:100%}
+#help{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:10px;color:#ffffff99;white-space:nowrap}
+#start{position:fixed;inset:0;background:linear-gradient(180deg,#07131dcc,#07131d88),url('') center/cover;display:flex;align-items:center;justify-content:center;z-index:5;color:white;text-align:center}
+.panel{padding:30px 24px;max-width:420px;width:90%;background:#07131de8;border:1px solid #ffffff30;box-shadow:0 20px 70px #0009}
+.panel h1{font-size:clamp(35px,10vw,58px);letter-spacing:8px;margin:0;color:#e9bd62}
+.panel h2{font-size:13px;letter-spacing:4px;font-weight:400;margin:8px 0 24px}
+.panel p{font-size:13px;line-height:1.6;color:#c5d0d5}
+#play{border:0;background:#e9bd62;color:#111;padding:14px 30px;font-weight:900;letter-spacing:3px;margin-top:15px;border-radius:3px}
+#desktop{font-size:11px;color:#8da0a8;margin-top:14px}
+@media(min-width:800px){#stick{width:150px;height:150px}#nub{left:49px;top:49px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div id="brand">FONTANELLE<div id="hero">UNA STORIA DI ZIO IACHINO</div></div>
+ <div id="stats">COSTA DI AGRIGENTO · 08:42<br><span id="mode">A PIEDI</span> · <span id="speed">0 KM/H</span></div>
+ <div id="mission"><b>IL PRIMO GIORNO A FONTANELLE</b><br>Trova la tua auto ed esplora la città. Il segnalatore dorato indica la destinazione.</div>
+ <div id="map"><canvas id="mapcanvas" width="160" height="160"></canvas></div>
+ <div id="prompt">Esplora la città</div><div id="toast"></div>
+</div>
+<div id="controls">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="btn" id="action">USA</div><div class="btn" id="run">CORRI</div>
+ <div class="btn" id="brake">FRENA</div><div class="btn" id="enter">AUTO</div>
+ <div id="help">JOYSTICK: MUOVITI / STERZA · USA: INTERAGISCI · AUTO: ENTRA / ESCI</div>
+</div>
+<div id="start"><div class="panel">
+ <h1>FONTANELLE</h1><h2>LE STRADE RICORDANO</h2>
+ <p>Sei <b>Zio Iachino</b>. Benvenuto a Fontanelle: una città costiera soleggiata, dove ogni strada ha una storia.</p>
+ <p>Esplora il mondo aperto, sali in auto, parla con i passanti e raggiungi il segnalatore dorato.</p>
+ <button id="play">INIZIA A GIOCARE</button>
+ <div id="desktop">Comandi touch · PC: WASD / frecce, E — entra/esci<br>Attiva l’hotspot con Internet e apri il file in Safari.</div>
+ </div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+
+
+const mount=document.getElementById('game');
+if (typeof THREE === 'undefined') {
+  document.querySelector('.panel').innerHTML='<h1>FONTANELLE</h1><h2>CONNESSIONE NECESSARIA</h2><p>Attiva l’hotspot con accesso a Internet e ricarica la pagina in Safari. Il motore 3D viene caricato online.</p>';
+  throw new Error('Three.js non è stato caricato: controlla la connessione Internet.');
+}
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9bc7d7); scene.fog=new THREE.Fog(0x9bc7d7,95,330);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,600);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.15; mount.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8efff,0x80634b,2.0));
+const sun=new THREE.DirectionalLight(0xffe1b0,3.2); sun.position.set(-80,120,60); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-150;sun.shadow.camera.right=150;sun.shadow.camera.top=150;sun.shadow.camera.bottom=-150;scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const asphalt=mat(0x30383a), sidewalk=mat(0xb9aa91), sand=mat(0xd9c49b), white=mat(0xf0e9d9), dark=mat(0x1d2428), glass= new THREE.MeshStandardMaterial({color:0x294654,roughness:.2,metalness:.35}), gold=mat(0xe9b84e,.45,.25);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(600,600),sand);ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+function box(w,h,d,material,x,y,z,shadow=true){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
+function road(x,z,w,d){box(w,.12,d,asphalt,x,-.02,z,false);if(w>d){for(let xx=x-w/2+5;xx<x+w/2;xx+=10)box(3,.015,.16,mat(0xe7d9ae),xx,.052,z,false)}else{for(let zz=z-d/2+5;zz<z+d/2;zz+=10)box(.16,.015,3,mat(0xe7d9ae),x,.052,zz,false)}}
+road(0,0,600,18);road(0,0,18,600);road(0,70,600,14);road(75,0,14,600);road(-75,0,14,600);road(0,-75,600,14);
+for(let i=-5;i<=5;i++){if(i===0)continue;road(i*50,25,10,75);road(25,i*50,75,10)}
+// sidewalks and waterfront
+box(600,.25,5,sidewalk,0,.03,12,false);box(600,.25,5,sidewalk,0,.03,-12,false);
+const sea=new THREE.Mesh(new THREE.PlaneGeometry(600,170),new THREE.MeshStandardMaterial({color:0x277f9b,roughness:.25,metalness:.2}));sea.rotation.x=-Math.PI/2;sea.position.set(0,-.3,-190);scene.add(sea);
+// Procedural Mediterranean blocks
+const palette=[0xe7c99b,0xd8b18b,0xe9dfc9,0xc9d2c8,0xd9a77f,0xbec9c5,0xf0dfb9];
+const buildings=[];
+for(let gx=-5;gx<=5;gx++)for(let gz=-5;gz<=5;gz++){
+ if((Math.abs(gx)<=1&&Math.abs(gz)<=1)||Math.random()<.12)continue;
+ const x=gx*48+(Math.random()-.5)*8,z=gz*48+(Math.random()-.5)*8;
+ if(Math.abs(x)<17||Math.abs(z)<17)continue;
+ const w=19+Math.random()*12,d=18+Math.random()*12,h=8+Math.random()*22;
+ const b=box(w,h,d,mat(palette[Math.floor(Math.random()*palette.length)]),x,h/2,z);buildings.push({x,z,w,d});
+ // roof lip / rooftop details
+ box(w+.5,.35,d+.5,mat(0xeee0c8),x,h+.1,z,false);
+ for(let fx=-1;fx<=1;fx++)for(let fz=-1;fz<=1;fz++){
+  const wx=x+fx*w*.27,wz=z+fz*d*.27;
+  if(Math.random()<.78)box(1.6,1.7,.18,glass,wx,h*.48,wz-d/2-.03,false);
+ }
+ if(Math.random()<.7)box(w*.3,.5,d*.25,mat(0x9d694d),x,h+.5,z,false);
+}
+// palms
+function palm(x,z){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.38,6,7),mat(0x79543a));trunk.position.set(x,3,z);trunk.rotation.z=(Math.random()-.5)*.12;scene.add(trunk);for(let i=0;i<8;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.38,5,5),mat(0x2d6849));leaf.position.set(x+Math.cos(i*Math.PI/4)*1.6,6.1,z+Math.sin(i*Math.PI/4)*1.6);leaf.rotation.z=Math.PI/2;leaf.rotation.y=i*Math.PI/4;scene.add(leaf)}}
+for(let x=-260;x<=260;x+=35){palm(x,17);palm(x,-17);}
+// character
+const player=new THREE.Group();scene.add(player);
+const skin=mat(0xb97f5b),shirt=mat(0x222b31),pants=mat(0x30343a),shoe=mat(0x17191b);
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.43,.75,5,10),shirt);torso.position.y=1.45;player.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.31,16,12),skin);head.position.y=2.15;player.add(head);
+const hair=new THREE.Mesh(new THREE.SphereGeometry(.32,12,8,0,Math.PI*2,0,Math.PI*.52),mat(0x241d19));hair.position.y=2.29;player.add(hair);
+for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.17,.65,4,8),pants);leg.position.set(s*.22,.57,0);player.add(leg);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.65,4,8),skin);arm.position.set(s*.52,1.48,0);arm.rotation.z=s*.12;player.add(arm);const foot=new THREE.Mesh(new THREE.BoxGeometry(.27,.15,.45),shoe);foot.position.set(s*.22,.13,-.08);player.add(foot)}
+player.position.set(0,0,28);
+// car builder
+function makeCar(color,x,z,rotation=0){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.72,4.2),mat(color,.35,.25));body.position.y=.72;body.castShadow=true;g.add(body);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.78,2.15),glass);cabin.position.set(0,1.42,-.25);cabin.castShadow=true;g.add(cabin);const roof=new THREE.Mesh(new THREE.BoxGeometry(1.68,.12,1.9),mat(color,.35,.2));roof.position.set(0,1.83,-.25);g.add(roof);
+ for(const sx of [-1,1])for(const sz of [-1,1]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,16),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(sx*1.08,.42,sz*1.35);g.add(wheel)}
+ const lights=mat(0xffe8b0,.3);for(const sx of [-1,1]){const l=new THREE.Mesh(new THREE.BoxGeometry(.42,.2,.08),lights);l.position.set(sx*.68,.78,2.12);g.add(l)}
+ g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g}
+const car=makeCar(0x9e3430,8,30,Math.PI);
+const traffic=[];
+for(let i=0;i<9;i++){const c=makeCar([0x315e79,0xd3d1c5,0x25292d,0xc18a43,0x47715b][i%5],-220+i*48,(i%2?7:-7),i%2?0:Math.PI);traffic.push({mesh:c,dir:i%2?1:-1,speed:2+Math.random()*2})}
+// NPCs with simple wandering
+const npcs=[];
+for(let i=0;i<22;i++){const n=new THREE.Group();const col=[0x4e7380,0x9c5d48,0xd1bb87,0x41434d][i%4];const t=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.55,4,8),mat(col));t.position.y=1.05;n.add(t);const h=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),skin);h.position.y=1.85;n.add(h);n.position.set((Math.random()-.5)*220,0,(Math.random()-.5)*220);scene.add(n);npcs.push({mesh:n,angle:Math.random()*6.28,turn:Math.random()*2})}
+// mission marker
+const marker=new THREE.Group();const ring=new THREE.Mesh(new THREE.TorusGeometry(2,.16,8,32),gold);ring.rotation.x=Math.PI/2;ring.position.y=.25;marker.add(ring);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.06,.5,5,16,1,true),new THREE.MeshBasicMaterial({color:0xffcf63,transparent:true,opacity:.22}));beam.position.y=2.7;marker.add(beam);marker.position.set(75,0,-75);scene.add(marker);
+// input
+let joy={x:0,y:0},running=false,inCar=false,carSpeed=0,carYaw=0;const keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')toggleCar()});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let activeTouch=null;
+function setJoy(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const max=43,len=Math.hypot(dx,dy);if(len>max){dx=dx/len*max;dy=dy/len*max}joy.x=dx/max;joy.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{activeTouch=e.pointerId;stick.setPointerCapture(activeTouch);setJoy(e)});
+stick.addEventListener('pointermove',e=>{if(e.pointerId===activeTouch)setJoy(e)});
+function release(){activeTouch=null;joy={x:0,y:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
+document.getElementById('run').addEventListener('pointerdown',()=>running=true);document.getElementById('run').addEventListener('pointerup',()=>running=false);document.getElementById('run').addEventListener('pointercancel',()=>running=false);
+document.getElementById('brake').addEventListener('pointerdown',()=>keys.brake=true);document.getElementById('brake').addEventListener('pointerup',()=>keys.brake=false);document.getElementById('brake').addEventListener('pointercancel',()=>keys.brake=false);
+document.getElementById('enter').addEventListener('pointerdown',toggleCar);document.getElementById('action').addEventListener('pointerdown',interact);
+function toggleCar(){if(!started)return;if(!inCar&&player.position.distanceTo(car.position)<5){inCar=true;player.visible=false;carYaw=car.rotation.y;toast('ZIO IACHINO — AL VOLANTE')}else if(inCar){inCar=false;player.visible=true;player.position.set(car.position.x+3,0,car.position.z);toast('DI NUOVO IN STRADA')}}
+function interact(){if(!started)return;if(inCar){toast('MOTORE ACCESO · GUIDA CON PRUDENZA')}else{const near=npcs.find(n=>n.mesh.position.distanceTo(player.position)<4);if(near)toast('PASSANTE: «Uè, Zio! Tutto a posto?»');else if(player.position.distanceTo(marker.position)<7){toast('MISSIONE COMPLETATA · FONTANELLE È TUA');document.getElementById('mission').innerHTML='<b>MISSIONE COMPLETATA</b><br>Benvenuto a Fontanelle, Zio. La città è tua.'}else toast('ZIO: «Vediamo cosa succede oggi…»')}}
+let started=false;function toast(t){const el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.opacity=0,2200)}
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none';toast('BENVENUTO A FONTANELLE, ZIO')};
+const clock=new THREE.Clock();const forward=new THREE.Vector3();const cameraTarget=new THREE.Vector3();
+function collides(x,z){if(Math.abs(x)>285||Math.abs(z)>285)return true;for(const b of buildings){if(Math.abs(x-b.x)<b.w/2+1.1&&Math.abs(z-b.z)<b.d/2+1.1)return true}return false}
+function update(dt){if(!started)return;
+ let ix=joy.x+(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=joy.y+(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);ix=Math.max(-1,Math.min(1,ix));iy=Math.max(-1,Math.min(1,iy));
+ if(inCar){const throttle=-iy;carSpeed+=(throttle*17-(keys.brake?carSpeed*4:carSpeed*1.1))*dt;carSpeed=THREE.MathUtils.clamp(carSpeed,-8,30);carYaw-=ix*dt*(.8+Math.abs(carSpeed)*.035);car.rotation.y=carYaw;const nx=car.position.x+Math.sin(carYaw)*carSpeed*dt,nz=car.position.z+Math.cos(carYaw)*carSpeed*dt;if(!collides(nx,nz)){car.position.x=nx;car.position.z=nz}else carSpeed*=-.22;
+ }else if(Math.abs(ix)+Math.abs(iy)>.05){const speed=(running?10:5.2)*dt;const angle=Math.atan2(ix,-iy)+camera.rotation.y;const nx=player.position.x+Math.sin(angle)*speed*Math.min(1,Math.hypot(ix,iy)),nz=player.position.z-Math.cos(angle)*speed*Math.min(1,Math.hypot(ix,iy));if(!collides(nx,nz)){player.position.x=nx;player.position.z=nz}player.rotation.y=angle;player.position.y=Math.abs(Math.sin(performance.now()*.012))*.045}
+ // ambient traffic
+ for(const t of traffic){t.mesh.position.x+=t.dir*t.speed*dt;if(t.mesh.position.x>260)t.mesh.position.x=-260;if(t.mesh.position.x< -260)t.mesh.position.x=260}
+ for(const n of npcs){n.turn-=dt;if(n.turn<0){n.angle+=(Math.random()-.5)*2;n.turn=1+Math.random()*3}const nx=n.mesh.position.x+Math.sin(n.angle)*dt*1.1,nz=n.mesh.position.z+Math.cos(n.angle)*dt*1.1;if(!collides(nx,nz)){n.mesh.position.x=nx;n.mesh.position.z=nz}n.mesh.rotation.y=n.angle}
+ marker.rotation.y+=dt*.5;marker.position.y=Math.sin(performance.now()*.002)*.15;
+ const focus=inCar?car.position:player.position;const yaw=inCar?carYaw:player.rotation.y;
+ const desired=new THREE.Vector3(focus.x-Math.sin(yaw)*10,focus.y+6.2,focus.z-Math.cos(yaw)*10);
+ camera.position.lerp(desired,1-Math.pow(.001,dt));cameraTarget.set(focus.x,focus.y+1.2,focus.z);camera.lookAt(cameraTarget);
+ document.getElementById('mode').textContent=inCar?'ALLA GUIDA':'A PIEDI';document.getElementById('speed').textContent=Math.round(Math.abs(carSpeed)*3.6)+' KM/H';
+ document.getElementById('prompt').textContent=inCar?'FRENA / STERZA · AUTO PER USCIRE':player.position.distanceTo(car.position)<5?'TOCCA AUTO PER ENTRARE':'ESPLORA · TROVA IL SEGNALE DORATO';
+ drawMap(focus);
+}
+function drawMap(f){const c=document.getElementById('mapcanvas'),ctx=c.getContext('2d');ctx.clearRect(0,0,160,160);ctx.fillStyle='#15313a';ctx.fillRect(0,0,160,160);ctx.save();ctx.translate(80-f.x*.23,80-f.z*.23);ctx.scale(.23,.23);ctx.fillStyle='#65706d';for(const b of buildings)ctx.fillRect(b.x-b.w/2,b.z-b.d/2,b.w,b.d);ctx.fillStyle='#c9b99a';ctx.fillRect(-300,-9,600,18);ctx.fillRect(-9,-300,18,600);ctx.fillStyle='#e9bd62';ctx.beginPath();ctx.arc(75,-75,7,0,Math.PI*2);ctx.fill();ctx.restore();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(80,80,4,0,Math.PI*2);ctx.fill()}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
